@@ -5,16 +5,30 @@
   let cleanup = null;
 
   const BALL_COLORS = ['#ffd60a', '#badc58', '#ff8c00', '#1864ab', '#90dbf4', '#ff6b8b'];
+  const GRAVITY_MAG = 1150;
+  const DEFAULT_GY = 980;
 
   function mount(container) {
     unmount();
     const Audio = window.TappyAudio;
+
+    const needsIosPermission =
+      typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function';
+
+    let tiltEnabled = !needsIosPermission;
+    let tiltPermissionGranted = !needsIosPermission;
+    let gx = 0;
+    let gy = DEFAULT_GY;
+    let targetGx = 0;
+    let targetGy = DEFAULT_GY;
 
     container.innerHTML =
       '<div class="mini-wrap ballpit-game">' +
         '<div class="mini-toolbar">' +
           '<span class="stat-pill" id="bp-balls">Balls: <b>0</b></span>' +
           '<div class="mini-stats">' +
+            '<button type="button" class="pill-btn' + (tiltEnabled ? ' active' : '') + '" id="bp-tilt"></button>' +
             '<button type="button" class="action-btn" id="bp-drop10">+10 Balls</button>' +
             '<button type="button" class="action-btn" id="bp-clear">Clear</button>' +
           '</div>' +
@@ -28,6 +42,7 @@
     const canvas = container.querySelector('#pit-canvas');
     const ctx = canvas.getContext('2d');
     const countEl = container.querySelector('#bp-balls b');
+    const tiltBtn = container.querySelector('#bp-tilt');
     const clearBtn = container.querySelector('#bp-clear');
     const drop10Btn = container.querySelector('#bp-drop10');
 
@@ -36,6 +51,92 @@
     let clearing = false;
     const balls = [];
     const pointers = new Map();
+
+    function syncTiltBtn() {
+      if (needsIosPermission && !tiltPermissionGranted) {
+        tiltBtn.textContent = '📱 Enable Tilt';
+        tiltBtn.classList.remove('active');
+      } else if (tiltEnabled) {
+        tiltBtn.textContent = '📱 Tilt On';
+        tiltBtn.classList.add('active');
+      } else {
+        tiltBtn.textContent = '📱 Tilt Off';
+        tiltBtn.classList.remove('active');
+      }
+    }
+
+    function getScreenAngle() {
+      if (typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.angle === 'number') {
+        return screen.orientation.angle;
+      }
+      if (typeof window.orientation === 'number') {
+        return window.orientation;
+      }
+      return 0;
+    }
+
+    function onDeviceOrientation(e) {
+      if (!tiltEnabled || e.beta == null || e.gamma == null) return;
+      const radBeta = (e.beta * Math.PI) / 180;
+      const radGamma = (e.gamma * Math.PI) / 180;
+      const sx = Math.sin(radGamma);
+      const sy = Math.sin(radBeta);
+
+      const angle = ((getScreenAngle() % 360) + 360) % 360;
+      let rx = sx;
+      let ry = sy;
+      if (angle === 90) {
+        rx = sy;
+        ry = -sx;
+      } else if (angle === 270) {
+        rx = -sy;
+        ry = sx;
+      } else if (angle === 180) {
+        rx = -sx;
+        ry = -sy;
+      }
+
+      const mag = Math.hypot(rx, ry);
+      if (mag > 1) {
+        rx /= mag;
+        ry /= mag;
+      }
+      targetGx = rx * GRAVITY_MAG;
+      targetGy = ry * GRAVITY_MAG;
+    }
+
+    if (tiltEnabled) {
+      window.addEventListener('deviceorientation', onDeviceOrientation);
+    }
+    syncTiltBtn();
+
+    tiltBtn.addEventListener('click', () => {
+      Audio.uiTap();
+      if (needsIosPermission && !tiltPermissionGranted) {
+        DeviceOrientationEvent.requestPermission()
+          .then((res) => {
+            if (res === 'granted') {
+              tiltPermissionGranted = true;
+              tiltEnabled = true;
+              window.addEventListener('deviceorientation', onDeviceOrientation);
+              syncTiltBtn();
+            } else {
+              tiltBtn.textContent = '📱 Tilt Denied';
+            }
+          })
+          .catch(() => {
+            tiltBtn.textContent = '📱 Tilt Denied';
+          });
+        return;
+      }
+
+      tiltEnabled = !tiltEnabled;
+      if (!tiltEnabled) {
+        targetGx = 0;
+        targetGy = DEFAULT_GY;
+      }
+      syncTiltBtn();
+    });
 
     function spawnBall(x, y, vx = (Math.random() - 0.5) * 120, vy = 20) {
       if (balls.length >= 110) balls.shift();
@@ -83,7 +184,6 @@
       clearing = false;
       const p = localPos(e);
       pointers.set(e.pointerId, p);
-      // Check if tapping an existing ball to toss it, else spawn a new ball
       let hit = false;
       for (const b of balls) {
         if (Math.hypot(b.x - p.x, b.y - p.y) <= b.r + 10) {
@@ -154,26 +254,36 @@
       const dt = Math.min(0.033, (ts - lastTs) / 1000) || 0.016;
       lastTs = ts;
 
-      const gravity = 980;
+      const curTargetGx = clearing ? 0 : targetGx;
+      const curTargetGy = clearing ? 1200 : targetGy;
+      const smooth = Math.min(1, dt * 10);
+      gx += (curTargetGx - gx) * smooth;
+      gy += (curTargetGy - gy) * smooth;
+
       const restitution = 0.72;
 
       for (let i = balls.length - 1; i >= 0; i--) {
         const b = balls[i];
-        b.vy += gravity * dt;
+        b.vx += gx * dt;
+        b.vy += gy * dt;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.vx *= 0.996;
+        b.vy *= 0.998;
 
         if (b.x - b.r < 0) {
           b.x = b.r;
+          if (Math.abs(b.vx) > 95) Audio.ballBounce(Math.abs(b.vx) / 600);
           b.vx = Math.abs(b.vx) * restitution;
         } else if (b.x + b.r > W) {
           b.x = W - b.r;
+          if (Math.abs(b.vx) > 95) Audio.ballBounce(Math.abs(b.vx) / 600);
           b.vx = -Math.abs(b.vx) * restitution;
         }
 
         if (b.y - b.r < 0) {
           b.y = b.r;
+          if (Math.abs(b.vy) > 95) Audio.ballBounce(Math.abs(b.vy) / 600);
           b.vy = Math.abs(b.vy) * restitution;
         } else if (!clearing && b.y + b.r > H) {
           b.y = H - b.r;
@@ -234,7 +344,6 @@
         ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
         ctx.fill();
 
-        // Subtle glossy highlight
         ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
         ctx.beginPath();
         ctx.arc(b.x - b.r * 0.28, b.y - b.r * 0.28, b.r * 0.28, 0, Math.PI * 2);
@@ -248,6 +357,7 @@
     cleanup = () => {
       cancelAnimationFrame(rafId);
       ro.disconnect();
+      window.removeEventListener('deviceorientation', onDeviceOrientation);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerEnd);
@@ -266,7 +376,7 @@
   window.TappyGames['ball-pit'] = {
     id: 'ball-pit',
     title: 'Ball Pit',
-    subtitle: 'Drop, Toss & Stir Balls',
+    subtitle: 'Tilt, Drop & Toss Balls',
     icon: '🟡',
     accent: '#ffd60a',
     tag: 'Physics',

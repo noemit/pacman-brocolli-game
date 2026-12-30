@@ -1,4 +1,4 @@
-const CACHE = 'tappy-arcade-v5';
+const CACHE = 'tappy-arcade-v6';
 const ASSETS = [
   './',
   './index.html',
