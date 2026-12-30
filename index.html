@@ -7,27 +7,48 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Broccoli Pac">
-<title>Pac-Man Eating Broccoli</title>
+<meta name="apple-mobile-web-app-title" content="Tappy Arcade">
+<title>Tappy Arcade</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="wrap">
-  <header>
-    <h1>Pac-Man <span class="pink">Eating Broccoli</span></h1>
-    <button id="mute" title="Mute">🔊</button>
-  </header>
-  <div id="split">
-    <div class="side" id="side-a"></div>
-    <div class="divider"></div>
-    <div class="side flipped" id="side-b"></div>
-  </div>
-</main>
+<div id="app">
+  <section id="home-view" aria-label="Game Hub">
+    <header class="hub-header">
+      <div class="hub-title-wrap">
+        <h1>Tappy <span class="pink">Arcade</span></h1>
+        <p class="hub-sub">Broccoli Pac-Man + cozy ASMR fidgets &amp; mini-games</p>
+      </div>
+      <button type="button" class="mute-btn" id="mute-home" title="Mute" aria-label="Toggle Sound">🔊</button>
+    </header>
+    <div id="game-grid" class="game-grid"></div>
+  </section>
+
+  <section id="stage-view" class="hidden" aria-label="Active Game">
+    <header class="stage-bar">
+      <button type="button" id="back-btn" class="back-btn">← Games</button>
+      <h2 id="stage-title" class="stage-title"></h2>
+      <button type="button" class="mute-btn" id="mute-stage" title="Mute" aria-label="Toggle Sound">🔊</button>
+    </header>
+    <main id="stage-host"></main>
+  </section>
+</div>
+
+<script src="audio.js"></script>
 <script src="map.js"></script>
 <script src="game.js"></script>
+<script src="games/bubble-pop.js"></script>
+<script src="games/switches.js"></script>
+<script src="games/keyboard.js"></script>
+<script src="games/dial.js"></script>
+<script src="games/zen-pond.js"></script>
+<script src="games/cracker.js"></script>
+<script src="games/zipper.js"></script>
+<script src="games/color-swipe.js"></script>
+<script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));

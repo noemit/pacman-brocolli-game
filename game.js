@@ -25,19 +25,25 @@ function roundRect(g, x, y, w, h, r) {
   g.closePath();
 }
 
-let AC = null, muted = false, wakeLock = null;
+let AC = null, wakeLock = null;
+function isMuted() {
+  return window.TappyAudio ? window.TappyAudio.isMuted() : false;
+}
 function requestWakeLock() {
   if (typeof navigator === 'undefined' || !navigator.wakeLock) return;
   navigator.wakeLock.request('screen').then((l) => { wakeLock = l; }).catch(() => {});
 }
 function audio() {
+  if (window.TappyAudio) return window.TappyAudio.getContext();
   if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
   if (AC.state === 'suspended') AC.resume();
   return AC;
 }
 function tone(f0, f1, dur, type, vol, delay = 0) {
-  if (muted) return;
-  const a = audio(), t0 = a.currentTime + delay;
+  if (isMuted()) return;
+  const a = audio();
+  if (!a) return;
+  const t0 = a.currentTime + delay;
   const o = a.createOscillator(), g = a.createGain();
   o.type = type;
   o.frequency.setValueAtTime(Math.max(f0, 1), t0);
@@ -48,8 +54,10 @@ function tone(f0, f1, dur, type, vol, delay = 0) {
   o.start(t0); o.stop(t0 + dur + 0.05);
 }
 function noise(dur, vol, freq, delay = 0) {
-  if (muted) return;
-  const a = audio(), t0 = a.currentTime + delay;
+  if (isMuted()) return;
+  const a = audio();
+  if (!a) return;
+  const t0 = a.currentTime + delay;
   const len = Math.max(1, Math.floor(a.sampleRate * dur));
   const buf = a.createBuffer(1, len, a.sampleRate);
   const d = buf.getChannelData(0);
@@ -680,56 +688,140 @@ function createGame(cfg) {
   return { state, player, startGame, resetGame, step, setKey, setPaused, clouds, dots, theme, get broccoli() { return broccoli; } };
 }
 
-const sideA = createGame({ container: document.getElementById('side-a'), theme: THEMES.red });
-const sideB = createGame({ container: document.getElementById('side-b'), theme: THEMES.blue });
-const games = [sideA, sideB];
+let activeInstance = null;
 
-window.addEventListener('keydown', (e) => {
-  const k = e.key;
-  if (k === 'Enter') {
-    for (const g of games) if (!g.state.running || g.state.over) { audio(); g.startGame(); }
-    e.preventDefault();
-    return;
-  }
-  if (k === 'p' || k === 'P' || k === 'Escape') { toggleAllPause(); e.preventDefault(); return; }
-  for (const g of games) {
-    if (g.theme.keyMap[k.toLowerCase()]) {
-      if (!g.state.running || g.state.over) { audio(); g.startGame(); }
-      if (!g.state.paused) g.setKey(k, true);
-      e.preventDefault();
-      break;
+function mount(container) {
+  unmount();
+
+  const isPhonePortrait = window.innerWidth < 720 && window.innerHeight > window.innerWidth;
+  let twoPlayer = !isPhonePortrait;
+
+  container.innerHTML =
+    '<div id="bp-root" class="' + (twoPlayer ? '' : 'bp-1p') + '">' +
+      '<div class="bp-bar">' +
+        '<div class="bp-mode-pills" role="group" aria-label="Player mode">' +
+          '<button type="button" class="pill-btn bp-mode-1p' + (twoPlayer ? '' : ' active') + '">1P</button>' +
+          '<button type="button" class="pill-btn bp-mode-2p' + (twoPlayer ? ' active' : '') + '">2P Split</button>' +
+        '</div>' +
+        '<button type="button" class="pill-btn bp-pause-btn">⏸ Pause</button>' +
+      '</div>' +
+      '<div id="split">' +
+        '<div class="side" id="side-a"></div>' +
+        '<div class="divider"></div>' +
+        '<div class="side flipped" id="side-b"></div>' +
+      '</div>' +
+    '</div>';
+
+  const rootEl = container.querySelector('#bp-root');
+  const sideA = createGame({ container: container.querySelector('#side-a'), theme: THEMES.red });
+  const sideB = createGame({ container: container.querySelector('#side-b'), theme: THEMES.blue });
+  const games = [sideA, sideB];
+  const btn1p = container.querySelector('.bp-mode-1p');
+  const btn2p = container.querySelector('.bp-mode-2p');
+  const btnPause = container.querySelector('.bp-pause-btn');
+
+  function applyMode(is2P) {
+    twoPlayer = is2P;
+    rootEl.classList.toggle('bp-1p', !twoPlayer);
+    btn1p.classList.toggle('active', !twoPlayer);
+    btn2p.classList.toggle('active', twoPlayer);
+    if (!twoPlayer) {
+      sideB.setPaused(true);
+    } else if (sideB.state.running && !sideB.state.over) {
+      sideB.setPaused(false);
     }
   }
-});
-window.addEventListener('keyup', (e) => {
-  for (const g of games) if (g.theme.keyMap[e.key.toLowerCase()]) g.setKey(e.key, false);
-});
-window.addEventListener('blur', () => { for (const g of games) { g.state.pending = [0, 0]; } });
 
-document.getElementById('mute').addEventListener('click', () => {
-  muted = !muted;
-  document.getElementById('mute').textContent = muted ? '🔇' : '🔊';
-});
+  btn1p.addEventListener('click', () => {
+    if (window.TappyAudio) window.TappyAudio.uiTap();
+    applyMode(false);
+  });
+  btn2p.addEventListener('click', () => {
+    if (window.TappyAudio) window.TappyAudio.uiTap();
+    applyMode(true);
+  });
 
-function toggleAllPause() {
-  for (const g of games) g.setPaused(!g.state.paused);
+  function toggleAllPause() {
+    const target = twoPlayer ? games : [sideA];
+    const nextPaused = !sideA.state.paused;
+    for (const g of target) g.setPaused(nextPaused);
+    btnPause.textContent = nextPaused ? '▶ Resume' : '⏸ Pause';
+  }
+
+  btnPause.addEventListener('click', () => {
+    if (window.TappyAudio) window.TappyAudio.uiTap();
+    toggleAllPause();
+  });
+
+  const onKeyDown = (e) => {
+    const k = e.key;
+    if (k === 'Enter') {
+      const target = twoPlayer ? games : [sideA];
+      for (const g of target) if (!g.state.running || g.state.over) { audio(); g.startGame(); }
+      e.preventDefault();
+      return;
+    }
+    if (k === 'p' || k === 'P' || k === 'Escape') { toggleAllPause(); e.preventDefault(); return; }
+    const target = twoPlayer ? games : [sideA];
+    for (const g of target) {
+      if (g.theme.keyMap[k.toLowerCase()]) {
+        if (!g.state.running || g.state.over) { audio(); g.startGame(); }
+        if (!g.state.paused) g.setKey(k, true);
+        e.preventDefault();
+        break;
+      }
+    }
+  };
+  const onKeyUp = (e) => {
+    for (const g of games) if (g.theme.keyMap[e.key.toLowerCase()]) g.setKey(e.key, false);
+  };
+  const onBlur = () => { for (const g of games) { g.state.pending = [0, 0]; } };
+  const onVisibility = () => {
+    if (document.hidden) for (const g of games) g.setPaused(true);
+    else if (wakeLock) requestWakeLock();
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVisibility);
+
+  let last = 0, lastRaf = 0, rafId = 0, devIntervalId = 0, disposed = false;
+  function loop(ts) {
+    if (disposed) return;
+    lastRaf = performance.now();
+    const dt = Math.min((ts - last) / 1000, 0.05) || 0.016;
+    last = ts;
+    sideA.step(dt);
+    if (twoPlayer) sideB.step(dt);
+    rafId = requestAnimationFrame(loop);
+  }
+  rafId = requestAnimationFrame(loop);
+  if (DEV) devIntervalId = setInterval(() => { if (!disposed && performance.now() - lastRaf > 400) loop(performance.now()); }, 60);
+
+  window.__FM = { a: sideA, b: sideB };
+
+  activeInstance = {
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      if (devIntervalId) clearInterval(devIntervalId);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
+      container.innerHTML = '';
+      if (window.__FM && window.__FM.a === sideA) delete window.__FM;
+    }
+  };
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) for (const g of games) g.setPaused(true);
-  else if (wakeLock) requestWakeLock();
-});
-
-let last = 0, lastRaf = 0;
-function loop(ts) {
-  lastRaf = performance.now();
-  const dt = Math.min((ts - last) / 1000, 0.05) || 0.016;
-  last = ts;
-  for (const g of games) g.step(dt);
-  requestAnimationFrame(loop);
+function unmount() {
+  if (activeInstance) {
+    activeInstance.dispose();
+    activeInstance = null;
+  }
 }
-requestAnimationFrame(loop);
-if (DEV) setInterval(() => { if (performance.now() - lastRaf > 400) loop(performance.now()); }, 60);
 
-window.__FM = { a: sideA, b: sideB };
+window.BroccoliPac = { mount, unmount };
 })();

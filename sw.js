@@ -1,10 +1,20 @@
-const CACHE = 'broccoli-pac-v1';
+const CACHE = 'tappy-arcade-v2';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
-  './game.js',
+  './audio.js',
   './map.js',
+  './game.js',
+  './app.js',
+  './games/bubble-pop.js',
+  './games/switches.js',
+  './games/keyboard.js',
+  './games/dial.js',
+  './games/zen-pond.js',
+  './games/cracker.js',
+  './games/zipper.js',
+  './games/color-swipe.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-180.png',

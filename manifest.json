@@ -1,11 +1,11 @@
 {
-  "name": "Pac-Man Eating Broccoli",
-  "short_name": "Broccoli Pac",
-  "description": "Two-player split-screen Pac-Man. Eat broccoli, dodge your own farts.",
+  "name": "Tappy Arcade",
+  "short_name": "Tappy Arcade",
+  "description": "Broccoli Pac-Man plus cozy ASMR fidgets and mini-games for iPhone and iPad.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#0d0619",
   "theme_color": "#241046",
   "icons": [
