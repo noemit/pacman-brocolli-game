@@ -1,13 +1,13 @@
 {
   "name": "Tappy Arcade",
-  "short_name": "Tappy Arcade",
-  "description": "Broccoli Pac-Man plus cozy ASMR fidgets and mini-games for iPhone and iPad.",
+  "short_name": "Tappy",
+  "description": "Tappy pet companion, cozy ASMR fidgets, and Broccoli Pac-Man for iPhone and iPad.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0d0619",
-  "theme_color": "#241046",
+  "background_color": "#FFF8F0",
+  "theme_color": "#FFF8F0",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

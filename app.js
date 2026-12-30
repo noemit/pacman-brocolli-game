@@ -5,13 +5,17 @@
   const G = window.TappyGames || {};
 
   const GAMES = [
+    G['bubble-pop'],
+    G['zipper'],
+    G['zen-pond'],
+    G['ball-pit'],
     {
       id: 'broccoli-pac',
       title: 'Broccoli Pac-Man',
-      subtitle: '1P or 2P Split-Screen · Dodge your own gas',
+      subtitle: '1P or 2P Split · Dodge your gas',
       icon: '🥦',
-      accent: '#6dff9c',
-      tag: 'Featured',
+      accent: '#3bb54a',
+      tag: 'Arcade',
       featured: true,
       mount(container) {
         if (window.BroccoliPac) window.BroccoliPac.mount(container);
@@ -20,22 +24,21 @@
         if (window.BroccoliPac) window.BroccoliPac.unmount();
       }
     },
-    G['bubble-pop'],
     G['switches'],
     G['keyboard'],
     G['dial'],
-    G['zen-pond'],
     G['cracker'],
-    G['zipper'],
     G['color-swipe']
   ].filter(Boolean);
 
   const homeView = document.getElementById('home-view');
   const stageView = document.getElementById('stage-view');
+  const petSlot = document.getElementById('tappy-pet-slot');
   const gameGrid = document.getElementById('game-grid');
   const stageHost = document.getElementById('stage-host');
   const stageTitle = document.getElementById('stage-title');
   const backBtn = document.getElementById('back-btn');
+  const quickBroc = document.getElementById('quick-broc');
   const muteHome = document.getElementById('mute-home');
   const muteStage = document.getElementById('mute-stage');
 
@@ -54,6 +57,16 @@
 
   muteHome.addEventListener('click', () => Audio.toggleMute());
   muteStage.addEventListener('click', () => Audio.toggleMute());
+  quickBroc.addEventListener('click', () => {
+    Audio.uiTap();
+    openGame('broccoli-pac', true);
+  });
+
+  function mountPet() {
+    if (window.TappyPet && petSlot) {
+      window.TappyPet.mount(petSlot);
+    }
+  }
 
   function renderGrid() {
     gameGrid.innerHTML = '';
@@ -62,11 +75,11 @@
       card.type = 'button';
       card.className = 'game-card' + (game.featured ? ' is-featured' : '');
       card.dataset.gameId = game.id;
-      card.style.setProperty('--card-accent', game.accent || '#ff7ec8');
+      card.style.setProperty('--card-accent', game.accent || '#56b4ff');
       card.innerHTML =
         '<div class="card-top">' +
           '<span class="card-icon">' + game.icon + '</span>' +
-          '<span class="card-tag">' + (game.tag || 'Play') + '</span>' +
+          '<span class="card-arrow">→</span>' +
         '</div>' +
         '<div class="card-body">' +
           '<div class="card-title">' + game.title + '</div>' +
@@ -87,7 +100,9 @@
     }
     stageHost.innerHTML = '';
     stageView.classList.add('hidden');
+    stageView.classList.remove('is-dark-stage');
     homeView.classList.remove('hidden');
+    mountPet();
     if (pushHash && location.hash && location.hash !== '#dev') {
       history.replaceState(null, '', location.pathname + location.search);
     }
@@ -99,11 +114,13 @@
       closeGame(false);
       return;
     }
+    if (window.TappyPet) window.TappyPet.unmount();
     if (activeGame) {
       try { activeGame.unmount(); } catch (_) {}
     }
     activeGame = game;
     stageTitle.textContent = game.icon + ' ' + game.title;
+    stageView.classList.toggle('is-dark-stage', id === 'broccoli-pac' || id === 'zen-pond');
     homeView.classList.add('hidden');
     stageView.classList.remove('hidden');
     stageHost.innerHTML = '';
@@ -128,6 +145,7 @@
   });
 
   renderGrid();
+  mountPet();
 
   const initialId = location.hash.replace(/^#/, '');
   if (initialId && initialId !== 'dev') {

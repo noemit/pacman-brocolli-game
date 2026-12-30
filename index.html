@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#241046">
+<meta name="theme-color" content="#FFF8F0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Tappy Arcade">
 <title>Tappy Arcade</title>
 <link rel="manifest" href="manifest.json">
@@ -16,31 +16,38 @@
 </head>
 <body>
 <div id="app">
-  <section id="home-view" aria-label="Game Hub">
+  <section id="home-view" aria-label="Tappy Home">
     <header class="hub-header">
-      <div class="hub-title-wrap">
-        <h1>Tappy <span class="pink">Arcade</span></h1>
-        <p class="hub-sub">Broccoli Pac-Man + cozy ASMR fidgets &amp; mini-games</p>
-      </div>
-      <button type="button" class="mute-btn" id="mute-home" title="Mute" aria-label="Toggle Sound">🔊</button>
+      <button type="button" class="circle-btn mute-btn" id="mute-home" title="Mute" aria-label="Toggle Sound">🔊</button>
+      <div class="hub-logo">TAPPY</div>
+      <button type="button" class="circle-btn" id="quick-broc" title="Broccoli Pac-Man" aria-label="Open Broccoli Pac-Man">🥦</button>
     </header>
-    <div id="game-grid" class="game-grid"></div>
+
+    <div class="hub-layout">
+      <div id="tappy-pet-slot" class="pet-slot"></div>
+      <div class="hub-right">
+        <div class="section-label">Fidgets &amp; Arcade</div>
+        <div id="game-grid" class="game-grid"></div>
+      </div>
+    </div>
   </section>
 
   <section id="stage-view" class="hidden" aria-label="Active Game">
     <header class="stage-bar">
-      <button type="button" id="back-btn" class="back-btn">← Games</button>
+      <button type="button" id="back-btn" class="back-btn">← Home</button>
       <h2 id="stage-title" class="stage-title"></h2>
-      <button type="button" class="mute-btn" id="mute-stage" title="Mute" aria-label="Toggle Sound">🔊</button>
+      <button type="button" class="circle-btn mute-btn" id="mute-stage" title="Mute" aria-label="Toggle Sound">🔊</button>
     </header>
     <main id="stage-host"></main>
   </section>
 </div>
 
 <script src="audio.js"></script>
+<script src="tappy-pet.js"></script>
 <script src="map.js"></script>
 <script src="game.js"></script>
 <script src="games/bubble-pop.js"></script>
+<script src="games/ball-pit.js"></script>
 <script src="games/switches.js"></script>
 <script src="games/keyboard.js"></script>
 <script src="games/dial.js"></script>

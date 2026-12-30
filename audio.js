@@ -120,19 +120,60 @@
 
   // ASMR Sounds
   function pop(variant = 'silicone', pitch = 1) {
-    const jitter = rand(0.95, 1.06) * pitch;
+    const jitter = rand(0.95, 1.05) * pitch;
     if (variant === 'wrap') {
-      // Crisp plastic bubble-wrap snap
-      playNoise({ dur: 0.032, filterType: 'highpass', freq: 1800 * jitter, q: 1.2, vol: 0.24 });
-      playTone({ f0: 620 * jitter, f1: 210 * jitter, dur: 0.045, type: 'triangle', vol: 0.2, attack: 0.001 });
-      haptic(12);
+      // Crisp, warm air-pocket pop (no harsh highpass hiss)
+      playTone({ f0: 340 * jitter, f1: 115 * jitter, dur: 0.028, type: 'sine', vol: 0.18, attack: 0.001 });
+      playNoise({ dur: 0.014, filterType: 'bandpass', freq: rand(950, 1350) * pitch, q: 3.2, vol: 0.15 });
+      haptic(10);
     } else {
-      // Soft silicone Pop-It bloop
-      playTone({ f0: 230 * jitter, f1: 520 * jitter, dur: 0.055, type: 'sine', vol: 0.22, attack: 0.002 });
-      playTone({ f0: 460 * jitter, f1: 190 * jitter, dur: 0.045, type: 'sine', vol: 0.1, delay: 0.015 });
-      playNoise({ dur: 0.018, filterType: 'bandpass', freq: 900 * jitter, q: 2, vol: 0.07 });
-      haptic(9);
+      // Round, soft hollow silicone "pock"
+      playTone({ f0: 270 * jitter, f1: 110 * jitter, dur: 0.032, type: 'sine', vol: 0.18, attack: 0.0015 });
+      playNoise({ dur: 0.012, filterType: 'bandpass', freq: 680 * jitter, q: 2.2, vol: 0.07 });
+      haptic(8);
     }
+  }
+
+  function chomp() {
+    for (let i = 0; i < 3; i++) {
+      const delay = i * 0.09;
+      playNoise({ dur: 0.032, filterType: 'bandpass', freq: rand(900, 1300), q: 1.8, vol: 0.18, delay });
+      playTone({ f0: rand(220, 280), f1: 110, dur: 0.035, type: 'triangle', vol: 0.12, delay, attack: 0.001 });
+    }
+    playTone({ f0: 440, f1: 587, dur: 0.1, type: 'sine', vol: 0.12, delay: 0.26, attack: 0.004 });
+    haptic(12);
+  }
+
+  function giggle() {
+    playTone({ f0: 523.25, f1: 587.33, dur: 0.1, type: 'sine', vol: 0.16, attack: 0.004 });
+    playTone({ f0: 659.25, f1: 783.99, dur: 0.14, type: 'sine', vol: 0.15, delay: 0.08, attack: 0.004 });
+    haptic(10);
+  }
+
+  function celebrate() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, idx) => {
+      playTone({ f0: f, f1: f, dur: 0.24, type: 'sine', vol: 0.15, delay: idx * 0.07, attack: 0.004 });
+    });
+    haptic(14);
+  }
+
+  function lullaby(sleep = true) {
+    const notes = sleep ? [659.25, 523.25, 392.0] : [392.0, 523.25, 659.25];
+    notes.forEach((f, idx) => {
+      playTone({ f0: f, f1: f, dur: 0.3, type: 'sine', vol: 0.12, delay: idx * 0.12, attack: 0.01 });
+    });
+    haptic(8);
+  }
+
+  let lastBounceAt = 0;
+  function ballBounce(intensity = 0.5) {
+    const now = performance.now();
+    if (now - lastBounceAt < 35) return;
+    lastBounceAt = now;
+    const v = Math.min(1, Math.max(0.15, intensity));
+    const jitter = rand(0.92, 1.08);
+    playTone({ f0: 220 * jitter, f1: 150 * jitter, dur: 0.024, type: 'sine', vol: 0.12 * v, attack: 0.001 });
   }
 
   function switchClick(on = true, heavy = false) {
@@ -262,6 +303,11 @@
     waterDrop,
     crackle,
     chime,
+    chomp,
+    giggle,
+    celebrate,
+    lullaby,
+    ballBounce,
     uiTap
   };
 })();

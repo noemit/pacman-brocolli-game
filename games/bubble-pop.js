@@ -2,7 +2,6 @@
   'use strict';
 
   window.TappyGames = window.TappyGames || {};
-
   let cleanup = null;
 
   const ROW_COLORS = [
@@ -19,7 +18,7 @@
     unmount();
 
     const Audio = window.TappyAudio;
-    let mode = 'popit'; // 'popit' | 'wrap' | 'speed'
+    let mode = 'wrap'; // 'wrap' | 'popit' | 'speed'
     let pops = 0;
     let speedTimer = 0;
     let speedScore = 0;
@@ -27,7 +26,7 @@
     let speedActive = false;
     let speedInterval = 0;
     let targetIdx = -1;
-    let cols = 6;
+    let cols = 5;
     let rows = 6;
     let popped = [];
     const activePointers = new Map();
@@ -39,12 +38,12 @@
     function computeGrid() {
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
-      if (w >= 720) {
-        cols = 7;
-        rows = h >= 680 ? 7 : 5;
+      if (w >= 700) {
+        cols = mode === 'wrap' ? 7 : 7;
+        rows = h >= 680 ? 6 : 5;
       } else {
         cols = 5;
-        rows = h >= 640 ? 7 : 6;
+        rows = h >= 640 ? 6 : 5;
       }
     }
 
@@ -52,17 +51,17 @@
       '<div class="mini-wrap bubble-game">' +
         '<div class="mini-toolbar">' +
           '<div class="pill-group" role="tablist">' +
-            '<button type="button" class="pill-btn active" data-mode="popit">Pop-It</button>' +
-            '<button type="button" class="pill-btn" data-mode="wrap">Bubble Wrap</button>' +
+            '<button type="button" class="pill-btn active" data-mode="wrap">Bubble Wrap</button>' +
+            '<button type="button" class="pill-btn" data-mode="popit">Pop-It</button>' +
             '<button type="button" class="pill-btn" data-mode="speed">Speed 30s</button>' +
           '</div>' +
           '<div class="mini-stats">' +
             '<span class="stat-pill" id="bp-stat">Pops: <b>0</b></span>' +
-            '<button type="button" class="action-btn" id="bp-reset">↻ Flip</button>' +
+            '<button type="button" class="action-btn" id="bp-reset">Refill</button>' +
           '</div>' +
         '</div>' +
         '<div class="bubble-board-wrap">' +
-          '<div class="bubble-board" id="bp-board"></div>' +
+          '<div class="bubble-board mode-wrap" id="bp-board"></div>' +
         '</div>' +
       '</div>';
 
@@ -89,16 +88,20 @@
       speedActive = false;
     }
 
+    function allCells() {
+      return board.querySelectorAll('.bubble-cell');
+    }
+
     function pickNextTarget() {
-      const total = cols * rows;
+      const cells = allCells();
+      const total = cells.length;
       let next = Math.floor(Math.random() * total);
       if (total > 1 && next === targetIdx) next = (next + 1) % total;
       targetIdx = next;
-      const cells = board.children;
-      for (let i = 0; i < cells.length; i++) {
-        cells[i].classList.toggle('is-target', i === targetIdx);
-        cells[i].classList.toggle('is-popped', i !== targetIdx);
-      }
+      cells.forEach((cell, i) => {
+        cell.classList.toggle('is-target', i === targetIdx);
+        cell.classList.toggle('is-popped', i !== targetIdx);
+      });
     }
 
     function startSpeed() {
@@ -106,7 +109,7 @@
       speedScore = 0;
       speedTimer = 30;
       speedActive = true;
-      resetBtn.textContent = '↻ Restart';
+      resetBtn.textContent = 'Restart';
       pickNextTarget();
       updateStat();
       speedInterval = setInterval(() => {
@@ -118,12 +121,9 @@
             try { localStorage.setItem('tappy_bubble_speed_best', String(speedBest)); } catch (_) {}
           }
           Audio.chime(3);
-          const cells = board.children;
-          for (let i = 0; i < cells.length; i++) {
-            cells[i].classList.remove('is-target', 'is-popped');
-          }
+          allCells().forEach((c) => c.classList.remove('is-target', 'is-popped'));
           targetIdx = -1;
-          resetBtn.textContent = '▶ Play 30s';
+          resetBtn.textContent = 'Play 30s';
         }
         updateStat();
       }, 1000);
@@ -131,12 +131,36 @@
 
     function buildBoard() {
       computeGrid();
+      board.className = 'bubble-board mode-' + mode;
+      board.innerHTML = '';
+
+      if (mode === 'wrap') {
+        // Staggered honeycomb rows like real bubble wrap
+        let idx = 0;
+        for (let r = 0; r < rows; r++) {
+          const rowEl = document.createElement('div');
+          rowEl.className = 'bubble-row';
+          const count = r % 2 === 0 ? cols : Math.max(3, cols - 1);
+          for (let c = 0; c < count; c++) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'bubble-cell';
+            btn.dataset.idx = String(idx++);
+            btn.setAttribute('aria-label', 'Bubble ' + idx);
+            rowEl.appendChild(btn);
+          }
+          board.appendChild(rowEl);
+        }
+        popped = new Array(idx).fill(false);
+        resetBtn.textContent = 'Refill';
+        updateStat();
+        return;
+      }
+
       const total = cols * rows;
       popped = new Array(total).fill(false);
       board.style.setProperty('--cols', String(cols));
       board.style.setProperty('--rows', String(rows));
-      board.className = 'bubble-board mode-' + mode;
-      board.innerHTML = '';
 
       for (let i = 0; i < total; i++) {
         const r = Math.floor(i / cols);
@@ -153,16 +177,23 @@
       }
 
       if (mode === 'speed') {
-        resetBtn.textContent = '▶ Play 30s';
+        resetBtn.textContent = 'Play 30s';
         startSpeed();
       } else {
-        resetBtn.textContent = mode === 'wrap' ? '↻ Fresh Sheet' : '↻ Flip';
+        resetBtn.textContent = 'Flip';
         updateStat();
       }
     }
 
+    function maybeRewardSparkle() {
+      if (pops > 0 && pops % 10 === 0 && window.TappyPet) {
+        window.TappyPet.addSparkles(1);
+      }
+    }
+
     function popIndex(idx, allowUnpop = true) {
-      const cell = board.children[idx];
+      const cells = allCells();
+      const cell = cells[idx];
       if (!cell) return;
 
       if (mode === 'speed') {
@@ -173,7 +204,8 @@
         if (idx === targetIdx) {
           speedScore++;
           pops++;
-          Audio.pop('silicone', 1 + Math.min(0.35, speedScore * 0.012));
+          maybeRewardSparkle();
+          Audio.pop('silicone', 1 + Math.min(0.25, speedScore * 0.01));
           if (speedScore % 10 === 0) Audio.chime(speedScore / 10);
           pickNextTarget();
           updateStat();
@@ -186,9 +218,11 @@
       if (mode === 'wrap') {
         if (popped[idx]) return;
         popped[idx] = true;
-        cell.classList.add('is-popped');
+        cell.classList.add('is-popped', 'just-popped');
+        setTimeout(() => cell.classList.remove('just-popped'), 200);
         pops++;
-        Audio.pop('wrap', 0.94 + Math.random() * 0.14);
+        maybeRewardSparkle();
+        Audio.pop('wrap', 0.94 + Math.random() * 0.12);
         updateStat();
         if (popped.every(Boolean)) {
           setTimeout(() => {
@@ -200,26 +234,24 @@
         return;
       }
 
-      // Pop-It silicone mode
       if (popped[idx] && !allowUnpop) return;
       popped[idx] = !popped[idx];
       cell.classList.toggle('is-popped', popped[idx]);
       pops++;
-      const pitch = popped[idx] ? 1.05 : 0.88;
-      Audio.pop('silicone', pitch);
+      maybeRewardSparkle();
+      Audio.pop('silicone', popped[idx] ? 1.04 : 0.9);
       updateStat();
     }
 
     function flipWave() {
-      const cells = board.children;
-      for (let i = 0; i < cells.length; i++) {
+      const cells = allCells();
+      cells.forEach((cell, i) => {
         popped[i] = false;
-        const delay = (i % cols) * 28 + Math.floor(i / cols) * 18;
         setTimeout(() => {
-          if (!cells[i]) return;
-          cells[i].classList.remove('is-popped');
-        }, delay);
-      }
+          if (!cell.isConnected) return;
+          cell.classList.remove('is-popped', 'just-popped');
+        }, i * 16);
+      });
       Audio.chime(1);
     }
 
@@ -309,10 +341,10 @@
 
   window.TappyGames['bubble-pop'] = {
     id: 'bubble-pop',
-    title: 'Bubble Pop',
-    subtitle: 'Pop-It, Bubble Wrap & Speed',
+    title: 'Bubble Wrap',
+    subtitle: 'Air Sheet, Pop-It & Speed',
     icon: '🫧',
-    accent: '#ff7ec8',
+    accent: '#56b4ff',
     tag: 'ASMR',
     mount,
     unmount

@@ -1,13 +1,15 @@
-const CACHE = 'tappy-arcade-v2';
+const CACHE = 'tappy-arcade-v3';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './audio.js',
+  './tappy-pet.js',
   './map.js',
   './game.js',
   './app.js',
   './games/bubble-pop.js',
+  './games/ball-pit.js',
   './games/switches.js',
   './games/keyboard.js',
   './games/dial.js',
