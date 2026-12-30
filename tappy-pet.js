@@ -33,10 +33,13 @@
 
   const DEFAULT_STATE = {
     happiness: 80,
+    fullness: 65,
+    energy: 80,
     sparkles: 50,
     level: 1,
     xp: 20,
     sleeping: false,
+    lastTick: Date.now(),
     equipped: {
       hat: 'propeller',
       eyewear: 'glasses',
@@ -47,6 +50,10 @@
     unlocked: ['propeller', 'glasses', 'cape', 'wand', 'beach', 'clouds', 'night']
   };
 
+  function clamp(v, min = 0, max = 100) {
+    return Math.max(min, Math.min(max, v));
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -55,6 +62,9 @@
       return {
         ...structuredClone(DEFAULT_STATE),
         ...parsed,
+        fullness: typeof parsed.fullness === 'number' ? parsed.fullness : DEFAULT_STATE.fullness,
+        energy: typeof parsed.energy === 'number' ? parsed.energy : DEFAULT_STATE.energy,
+        lastTick: typeof parsed.lastTick === 'number' ? parsed.lastTick : Date.now(),
         equipped: { ...DEFAULT_STATE.equipped, ...(parsed.equipped || {}) },
         unlocked: Array.isArray(parsed.unlocked) ? parsed.unlocked : [...DEFAULT_STATE.unlocked]
       };
@@ -68,9 +78,26 @@
   let activeSparkleEl = null;
 
   function saveState() {
+    state.lastTick = Date.now();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {}
+  }
+
+  function applyElapsedDecay() {
+    const now = Date.now();
+    const mins = Math.max(0, Math.min(180, (now - (state.lastTick || now)) / 60000));
+    if (mins < 0.05) return;
+    if (state.sleeping) {
+      state.energy = clamp(state.energy + mins * 12, 0, 100);
+      state.fullness = clamp(state.fullness - mins * 0.6, 15, 100);
+      if (state.energy >= 100) state.sleeping = false;
+    } else {
+      state.fullness = clamp(state.fullness - mins * 1.5, 15, 100);
+      state.energy = clamp(state.energy - mins * 1.2, 15, 100);
+      state.happiness = clamp(state.happiness - mins * 0.8, 15, 100);
+    }
+    state.lastTick = now;
   }
 
   function addSparkles(n = 1) {
@@ -94,6 +121,7 @@
     const isSleep = mood === 'sleep';
     const isEat = mood === 'eat';
     const isHappy = mood === 'happy' || mood === 'celebrate';
+    const isTired = mood === 'tired';
 
     const capeSvg = eq.cape === 'cape'
       ? '<path d="M36 96 Q24 140 34 156 L146 156 Q156 140 144 96 Z" fill="#ef4444" stroke="#dc2626" stroke-width="2.5"/>' +
@@ -143,12 +171,17 @@
       : isHappy
         ? '<path d="M58 84 Q68 74 78 84" stroke="#2b2d42" stroke-width="3.8" fill="none" stroke-linecap="round"/>' +
           '<path d="M102 84 Q112 74 122 84" stroke="#2b2d42" stroke-width="3.8" fill="none" stroke-linecap="round"/>'
-        : '<circle cx="68" cy="82" r="14" fill="#fff"/>' +
-          '<circle cx="112" cy="82" r="14" fill="#fff"/>' +
-          '<circle cx="71" cy="83" r="8" fill="#2b2d42"/>' +
-          '<circle cx="109" cy="83" r="8" fill="#2b2d42"/>' +
-          '<circle cx="74" cy="79" r="3" fill="#fff"/>' +
-          '<circle cx="112" cy="79" r="3" fill="#fff"/>';
+        : isTired
+          ? '<circle cx="68" cy="84" r="13" fill="#fff"/><circle cx="112" cy="84" r="13" fill="#fff"/>' +
+            '<circle cx="69" cy="86" r="7" fill="#2b2d42"/><circle cx="111" cy="86" r="7" fill="#2b2d42"/>' +
+            '<path d="M55 78 L81 81" stroke="#00b4d8" stroke-width="5" stroke-linecap="round"/>' +
+            '<path d="M99 81 L125 78" stroke="#00b4d8" stroke-width="5" stroke-linecap="round"/>'
+          : '<circle cx="68" cy="82" r="14" fill="#fff"/>' +
+            '<circle cx="112" cy="82" r="14" fill="#fff"/>' +
+            '<circle cx="71" cy="83" r="8" fill="#2b2d42"/>' +
+            '<circle cx="109" cy="83" r="8" fill="#2b2d42"/>' +
+            '<circle cx="74" cy="79" r="3" fill="#fff"/>' +
+            '<circle cx="112" cy="79" r="3" fill="#fff"/>';
 
     const glassesSvg = eq.eyewear === 'glasses'
       ? '<g fill="none" stroke="#6b4423" stroke-width="3.5">' +
@@ -162,7 +195,9 @@
       ? '<ellipse cx="90" cy="108" rx="5" ry="4" fill="#2b2d42"/>'
       : isEat
         ? '<ellipse cx="90" cy="112" rx="13" ry="11" fill="#9f1239"/><ellipse cx="90" cy="117" rx="8" ry="4" fill="#fb7185"/>'
-        : '<path d="M74 106 Q90 118 106 106" stroke="#2b2d42" stroke-width="4" fill="none" stroke-linecap="round"/>';
+        : isTired
+          ? '<path d="M78 109 Q90 104 102 109" stroke="#2b2d42" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+          : '<path d="M74 106 Q90 118 106 106" stroke="#2b2d42" stroke-width="4" fill="none" stroke-linecap="round"/>';
 
     const blanketSvg = isSleep
       ? '<path d="M34 114 Q90 102 146 114 L144 152 Q90 162 36 152 Z" fill="#a78bfa" opacity="0.92"/>' +
@@ -192,14 +227,19 @@
 
   function mount(container) {
     unmount();
+    applyElapsedDecay();
     const Audio = window.TappyAudio;
     let openPanel = null; // 'feed' | 'shop' | null
-    let mood = state.sleeping ? 'sleep' : 'idle';
+    let mood = state.sleeping ? 'sleep' : (state.energy <= 25 ? 'tired' : 'idle');
     let moodTimer = 0;
 
-    const initialSpeech = state.sleeping
-      ? 'Zzz… sweet dreams!'
-      : "Hi! I'm Tappy, ready to play?";
+    function getIdleSpeech() {
+      if (state.sleeping) return 'Zzz… sweet dreams!';
+      if (state.energy <= 25) return "Yawn… I'm getting sleepy 😴";
+      if (state.fullness <= 25) return 'My tummy is rumbling… snack? 🍪';
+      if (state.fullness >= 95) return "So full & happy! Let's play!";
+      return "Hi! I'm Tappy, ready to play?";
+    }
 
     container.innerHTML =
       '<div class="tp-hero" id="tp-hero">' +
@@ -207,7 +247,7 @@
           '<span class="tp-pill">✨ <b id="tp-sparkles">' + state.sparkles + '</b></span>' +
           '<span class="tp-pill">Lv <b id="tp-level">' + state.level + '</b></span>' +
         '</div>' +
-        '<div class="tp-speech" id="tp-speech">' + initialSpeech + '</div>' +
+        '<div class="tp-speech" id="tp-speech">' + getIdleSpeech() + '</div>' +
         '<div class="tp-stage-center">' +
           '<svg class="tp-arc-svg" viewBox="0 0 260 155" aria-hidden="true">' +
             '<path class="tp-arc-track" d="M 28 138 A 104 104 0 0 1 232 138" fill="none" stroke-width="10" stroke-linecap="round"/>' +
@@ -218,6 +258,20 @@
           '</button>' +
           '<div class="tp-fx-layer" id="tp-fx-layer"></div>' +
           '<div class="tp-zzz' + (state.sleeping ? '' : ' hidden') + '" id="tp-zzz">Zzz…</div>' +
+        '</div>' +
+        '<div class="tp-bars">' +
+          '<div class="tp-bar-item">' +
+            '<div class="tp-bar-head"><span>💗 Mood</span><b id="tp-lbl-mood"></b></div>' +
+            '<div class="tp-bar-track"><div class="tp-bar-fill is-mood" id="tp-bar-mood"></div></div>' +
+          '</div>' +
+          '<div class="tp-bar-item">' +
+            '<div class="tp-bar-head"><span>🍪 Belly</span><b id="tp-lbl-belly"></b></div>' +
+            '<div class="tp-bar-track"><div class="tp-bar-fill is-belly" id="tp-bar-belly"></div></div>' +
+          '</div>' +
+          '<div class="tp-bar-item">' +
+            '<div class="tp-bar-head"><span>⚡ Energy</span><b id="tp-lbl-energy"></b></div>' +
+            '<div class="tp-bar-track"><div class="tp-bar-fill is-energy" id="tp-bar-energy"></div></div>' +
+          '</div>' +
         '</div>' +
         '<div class="tp-dock">' +
           '<button type="button" class="tp-act" data-act="feed"><span class="tp-act-ico">🍽️</span><span>Feed</span></button>' +
@@ -245,6 +299,12 @@
     const zzzEl = container.querySelector('#tp-zzz');
     const sparklesEl = container.querySelector('#tp-sparkles');
     const levelEl = container.querySelector('#tp-level');
+    const barMood = container.querySelector('#tp-bar-mood');
+    const barBelly = container.querySelector('#tp-bar-belly');
+    const barEnergy = container.querySelector('#tp-bar-energy');
+    const lblMood = container.querySelector('#tp-lbl-mood');
+    const lblBelly = container.querySelector('#tp-lbl-belly');
+    const lblEnergy = container.querySelector('#tp-lbl-energy');
     const feedDrawer = container.querySelector('#tp-feed-drawer');
     const snackRow = container.querySelector('#tp-snack-row');
     const shopDrawer = container.querySelector('#tp-shop-drawer');
@@ -260,10 +320,31 @@
       speechEl.textContent = text;
     }
 
+    function idleMood() {
+      if (state.sleeping) return 'sleep';
+      if (state.energy <= 25) return 'tired';
+      return 'idle';
+    }
+
+    function updateBar(fillEl, lblEl, val, lowText, highText) {
+      const pct = Math.round(clamp(val));
+      fillEl.style.width = pct + '%';
+      fillEl.classList.toggle('is-low', pct <= 25);
+      if (highText && pct >= 95) lblEl.textContent = highText;
+      else if (lowText && pct <= 25) lblEl.textContent = lowText;
+      else lblEl.textContent = pct + '%';
+    }
+
     function renderHud() {
-      const pct = Math.max(0.08, Math.min(1, state.happiness / 100));
+      const overall = (state.happiness + state.fullness + state.energy) / 3;
+      const pct = Math.max(0.08, Math.min(1, overall / 100));
       arcFill.style.strokeDashoffset = String(ARC_LEN * (1 - pct));
-      arcFill.style.stroke = state.happiness >= 60 ? '#58cc02' : state.happiness >= 30 ? '#fbbf24' : '#f97316';
+      arcFill.style.stroke = overall >= 60 ? '#58cc02' : overall >= 30 ? '#fbbf24' : '#f97316';
+
+      updateBar(barMood, lblMood, state.happiness, 'Sad', '');
+      updateBar(barBelly, lblBelly, state.fullness, 'Hungry', 'Full');
+      updateBar(barEnergy, lblEnergy, state.energy, 'Tired', '');
+
       sparklesEl.textContent = String(state.sparkles);
       levelEl.textContent = String(state.level);
       sleepIco.textContent = state.sleeping ? '☀️' : '🌙';
@@ -287,7 +368,7 @@
       renderCharacter();
       if (duration > 0) {
         moodTimer = setTimeout(() => {
-          mood = state.sleeping ? 'sleep' : 'idle';
+          mood = idleMood();
           renderCharacter();
         }, duration);
       }
@@ -306,7 +387,7 @@
     }
 
     function bouncePet(cls = 'is-bounce') {
-      petBtn.classList.remove('is-bounce', 'is-squish');
+      petBtn.classList.remove('is-bounce', 'is-squish', 'is-shake');
       void petBtn.offsetWidth;
       petBtn.classList.add(cls);
     }
@@ -361,16 +442,29 @@
       btn.className = 'tp-snack-btn';
       btn.innerHTML = '<span>' + snack.emoji + '</span><small>' + snack.label + '</small>';
       btn.addEventListener('click', () => {
+        if (state.fullness >= 95) {
+          bouncePet('is-shake');
+          setSpeech("Oof, I'm too full! Maybe later 😋");
+          Audio.switchClick(false, false);
+          return;
+        }
         if (state.sleeping) state.sleeping = false;
-        state.happiness = Math.min(100, state.happiness + 14);
+        state.fullness = clamp(state.fullness + 24);
+        state.happiness = clamp(state.happiness + 8);
         state.sparkles += 3;
-        const lvlUp = gainXp(15);
+        const lvlUp = gainXp(12);
         saveState();
         renderHud();
         setMood('eat', 780);
         bouncePet('is-squish');
         spawnFx([snack.emoji, '✨', '💗']);
-        setSpeech(snack.id === 'cookie' ? 'Yum! Best cookie ever!' : `Mmm, ${snack.label.toLowerCase()}!`);
+        setSpeech(
+          state.fullness >= 95
+            ? 'Burp! Now I am super full!'
+            : snack.id === 'cookie'
+              ? 'Yum! Best cookie ever!'
+              : `Mmm, ${snack.label.toLowerCase()}!`
+        );
         Audio.chomp();
         if (lvlUp) {
           setTimeout(() => {
@@ -399,7 +493,8 @@
         Audio.giggle();
         setSpeech('Hehe, that tickles!');
       }
-      state.happiness = Math.min(100, state.happiness + 3);
+      state.happiness = clamp(state.happiness + 3);
+      state.energy = clamp(state.energy - 1, 10, 100);
       state.sparkles += 1;
       saveState();
       renderHud();
@@ -419,14 +514,18 @@
         if (act === 'feed') {
           Audio.uiTap();
           toggleDrawer('feed');
-          if (openPanel === 'feed') setSpeech('Ooh, snack time?');
+          if (openPanel === 'feed') {
+            setSpeech(state.fullness >= 95 ? "I'm still pretty full 😋" : 'Ooh, snack time?');
+          }
         } else if (act === 'shop') {
           Audio.uiTap();
           toggleDrawer('shop');
         } else if (act === 'hug') {
           toggleDrawer(null);
           state.sleeping = false;
-          state.happiness = Math.min(100, state.happiness + 10);
+          state.happiness = clamp(state.happiness + 10);
+          state.energy = clamp(state.energy - 4, 10, 100);
+          state.fullness = clamp(state.fullness - 3, 10, 100);
           state.sparkles += 2;
           gainXp(10);
           saveState();
@@ -438,8 +537,18 @@
           Audio.giggle();
         } else if (act === 'celebrate') {
           toggleDrawer(null);
+          if (state.energy <= 15) {
+            state.sleeping = false;
+            bouncePet('is-shake');
+            setSpeech('Too sleepy to party… nap first? 😴');
+            setMood('tired', 0);
+            Audio.switchClick(false, false);
+            return;
+          }
           state.sleeping = false;
-          state.happiness = Math.min(100, state.happiness + 8);
+          state.happiness = clamp(state.happiness + 8);
+          state.energy = clamp(state.energy - 12, 10, 100);
+          state.fullness = clamp(state.fullness - 8, 10, 100);
           state.sparkles += 2;
           gainXp(8);
           saveState();
@@ -447,24 +556,47 @@
           setMood('celebrate', 1000);
           bouncePet('is-bounce');
           spawnFx(['🎉', '⭐', '✨', '🎊']);
-          setSpeech('Party time! Woohoo!');
+          setSpeech(state.energy <= 25 ? 'Woo… now I need a nap 😴' : 'Party time! Woohoo!');
           Audio.celebrate();
         } else if (act === 'sleep') {
           toggleDrawer(null);
           state.sleeping = !state.sleeping;
           saveState();
           renderHud();
-          setMood(state.sleeping ? 'sleep' : 'idle', 0);
+          setMood(idleMood(), 0);
           setSpeech(state.sleeping ? 'Zzz… sweet dreams!' : 'Good morning! Ready to play?');
           Audio.lullaby(state.sleeping);
         }
       });
     });
 
+    const tickId = setInterval(() => {
+      if (state.sleeping) {
+        state.energy = clamp(state.energy + 6);
+        state.fullness = clamp(state.fullness - 0.5, 15, 100);
+        if (state.energy >= 100) {
+          state.sleeping = false;
+          setMood('idle', 0);
+          setSpeech('All rested! Ready to play! ☀️');
+          Audio.lullaby(false);
+        }
+      } else {
+        state.fullness = clamp(state.fullness - 0.35, 15, 100);
+        state.energy = clamp(state.energy - 0.25, 15, 100);
+        if (!moodTimer && state.energy <= 25 && mood !== 'tired') {
+          mood = 'tired';
+          renderCharacter();
+        }
+      }
+      saveState();
+      renderHud();
+    }, 2000);
+
     renderHud();
     renderCharacter();
 
     cleanup = () => {
+      clearInterval(tickId);
       if (moodTimer) clearTimeout(moodTimer);
       activeSparkleEl = null;
       container.innerHTML = '';

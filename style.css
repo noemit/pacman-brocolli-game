@@ -320,6 +320,60 @@ body {
 
 .tp-pet-btn.is-squish { animation: tpSquish 0.42s ease; }
 .tp-pet-btn.is-bounce { animation: tpBounce 0.55s ease; }
+.tp-pet-btn.is-shake { animation: tpShake 0.35s ease; }
+
+@keyframes tpShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px) rotate(-3deg); }
+  75% { transform: translateX(8px) rotate(3deg); }
+}
+
+.tp-bars {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 2px 4px;
+}
+
+.tp-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tp-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: #6B7280;
+}
+
+.tp-bar-head b {
+  color: #2B2D42;
+  font-weight: 800;
+}
+
+.tp-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(209, 213, 219, 0.55);
+  overflow: hidden;
+}
+
+.tp-bar-fill {
+  height: 100%;
+  width: 50%;
+  border-radius: 999px;
+  transition: width 0.28s ease, background 0.2s ease;
+}
+
+.tp-bar-fill.is-mood { background: #58CC02; }
+.tp-bar-fill.is-belly { background: #FF9600; }
+.tp-bar-fill.is-energy { background: #1CB0F6; }
+.tp-bar-fill.is-low { background: #EF4444; }
 
 @keyframes tpSquish {
   0% { transform: scale(1); }
