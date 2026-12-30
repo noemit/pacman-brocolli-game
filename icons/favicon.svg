@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#f5ecff"/>
+      <stop offset="100%" stop-color="#dfd0ff"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Propeller hat -->
+  <g transform="translate(256, 128)">
+    <path d="M-86 32 A86 74 0 0 1 86 32 Z" fill="#ff4d5a"/>
+    <path d="M-44 32 A44 72 0 0 1 0 -42 L0 32 Z" fill="#ffd166"/>
+    <path d="M0 -42 A44 72 0 0 1 44 32 L0 32 Z" fill="#1cb0f6"/>
+    <rect x="-92" y="26" width="184" height="18" rx="9" fill="#e63946"/>
+    <rect x="-6" y="-62" width="12" height="24" rx="6" fill="#2b2d42"/>
+    <ellipse cx="-32" cy="-62" rx="32" ry="10" fill="#1cb0f6"/>
+    <ellipse cx="32" cy="-62" rx="32" ry="10" fill="#ffd166"/>
+    <circle cx="0" cy="-62" r="9" fill="#ff4d5a"/>
+  </g>
+  <!-- Feet -->
+  <ellipse cx="188" cy="430" rx="40" ry="22" fill="#00b4d8"/>
+  <ellipse cx="324" cy="430" rx="40" ry="22" fill="#00b4d8"/>
+  <!-- Arms -->
+  <ellipse cx="104" cy="300" rx="28" ry="38" transform="rotate(20 104 300)" fill="#00c8f8"/>
+  <ellipse cx="408" cy="300" rx="28" ry="38" transform="rotate(-20 408 300)" fill="#00c8f8"/>
+  <!-- Body -->
+  <ellipse cx="256" cy="286" rx="154" ry="144" fill="#17d4ff"/>
+  <ellipse cx="204" cy="204" rx="46" ry="24" transform="rotate(-20 204 204)" fill="#6ae8ff" opacity="0.55"/>
+  <!-- Cheeks -->
+  <ellipse cx="158" cy="300" rx="24" ry="14" fill="#ff8eb8" opacity="0.6"/>
+  <ellipse cx="354" cy="300" rx="24" ry="14" fill="#ff8eb8" opacity="0.6"/>
+  <!-- Eyes -->
+  <circle cx="198" cy="252" r="38" fill="#ffffff"/>
+  <circle cx="314" cy="252" r="38" fill="#ffffff"/>
+  <circle cx="205" cy="256" r="22" fill="#2b2d42"/>
+  <circle cx="307" cy="256" r="22" fill="#2b2d42"/>
+  <circle cx="213" cy="246" r="8" fill="#ffffff"/>
+  <circle cx="315" cy="246" r="8" fill="#ffffff"/>
+  <!-- Smile -->
+  <path d="M214 318 Q256 352 298 318" stroke="#2b2d42" stroke-width="11" fill="none" stroke-linecap="round"/>
+</svg>

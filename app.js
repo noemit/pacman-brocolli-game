@@ -9,6 +9,23 @@
     G['zipper'],
     G['zen-pond'],
     G['ball-pit'],
+    G['color-mix'],
+    G['magna-beads'],
+    G['kinetic-sand'],
+    G['bubble-bath'],
+    G['xylophone'],
+    G['wind-chimes'],
+    G['abacus'],
+    G['pattern-train'],
+    G['butterfly-garden'],
+    G['aquarium'],
+    G['fruit-sorter'],
+    G['balloon-pump'],
+    G['switches'],
+    G['keyboard'],
+    G['dial'],
+    G['cracker'],
+    G['color-swipe'],
     {
       id: 'broccoli-pac',
       title: 'Broccoli Pac-Man',
@@ -16,19 +33,13 @@
       icon: '🥦',
       accent: '#3bb54a',
       tag: 'Arcade',
-      featured: true,
       mount(container) {
         if (window.BroccoliPac) window.BroccoliPac.mount(container);
       },
       unmount() {
         if (window.BroccoliPac) window.BroccoliPac.unmount();
       }
-    },
-    G['switches'],
-    G['keyboard'],
-    G['dial'],
-    G['cracker'],
-    G['color-swipe']
+    }
   ].filter(Boolean);
 
   const homeView = document.getElementById('home-view');
@@ -38,7 +49,6 @@
   const stageHost = document.getElementById('stage-host');
   const stageTitle = document.getElementById('stage-title');
   const backBtn = document.getElementById('back-btn');
-  const quickBroc = document.getElementById('quick-broc');
   const muteHome = document.getElementById('mute-home');
   const muteStage = document.getElementById('mute-stage');
 
@@ -57,10 +67,6 @@
 
   muteHome.addEventListener('click', () => Audio.toggleMute());
   muteStage.addEventListener('click', () => Audio.toggleMute());
-  quickBroc.addEventListener('click', () => {
-    Audio.uiTap();
-    openGame('broccoli-pac', true);
-  });
 
   function mountPet() {
     if (window.TappyPet && petSlot) {
@@ -73,7 +79,7 @@
     for (const game of GAMES) {
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'game-card' + (game.featured ? ' is-featured' : '');
+      card.className = 'game-card';
       card.dataset.gameId = game.id;
       card.style.setProperty('--card-accent', game.accent || '#56b4ff');
       card.innerHTML =

@@ -176,6 +176,35 @@
     playTone({ f0: 220 * jitter, f1: 150 * jitter, dur: 0.024, type: 'sine', vol: 0.12 * v, attack: 0.001 });
   }
 
+  const C_MAJOR = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5];
+
+  function marimba(noteIdx = 0) {
+    const f = C_MAJOR[Math.abs(noteIdx) % C_MAJOR.length];
+    playTone({ f0: f, f1: f * 0.998, dur: 0.38, type: 'sine', vol: 0.2, attack: 0.003 });
+    playTone({ f0: f * 4, f1: f * 4, dur: 0.06, type: 'sine', vol: 0.05, attack: 0.002 });
+    haptic(7);
+  }
+
+  function woodClack(pitch = 1) {
+    const j = rand(0.95, 1.05) * pitch;
+    playTone({ f0: 420 * j, f1: 180 * j, dur: 0.022, type: 'sine', vol: 0.16, attack: 0.001 });
+    playNoise({ dur: 0.012, filterType: 'bandpass', freq: 1100 * j, q: 2.2, vol: 0.09 });
+    haptic(6);
+  }
+
+  function windChime(noteIdx = 0) {
+    const f = PENTATONIC[Math.abs(noteIdx) % PENTATONIC.length] * 2;
+    playTone({ f0: f, f1: f, dur: 0.65, type: 'sine', vol: 0.14, attack: 0.004 });
+    playTone({ f0: f * 2, f1: f * 2, dur: 0.32, type: 'sine', vol: 0.04, attack: 0.004 });
+    haptic(5);
+  }
+
+  function inflate(scale = 0.5) {
+    const s = Math.max(0.2, Math.min(1.5, scale));
+    playTone({ f0: 190 + s * 160, f1: 240 + s * 200, dur: 0.06, type: 'sine', vol: 0.11, attack: 0.004 });
+    haptic(4);
+  }
+
   function switchClick(on = true, heavy = false) {
     const jitter = rand(0.96, 1.05);
     if (heavy) {
@@ -308,6 +337,10 @@
     celebrate,
     lullaby,
     ballBounce,
+    marimba,
+    woodClack,
+    windChime,
+    inflate,
     uiTap
   };
 })();
